@@ -661,31 +661,7 @@ DELIMITER ;
 -- KOMENTAR AKHIR
 -- =====================================================
 
-/*
-Database setup selesai!
 
-Fitur yang tersedia:
-1. User management dengan status online/offline
-2. Admin management dengan role-based access
-3. Kategori furniture dengan icon
-4. Furniture management dengan stok
-5. Keranjang belanja
-6. Order management dengan status tracking
-7. Review system dengan verifikasi
-8. Activity logging
-9. Optimized indexes
-10. Triggers untuk automation
-11. Stored procedures untuk business logic
-12. Views untuk reporting
-13. Functions untuk calculations
-14. Events untuk maintenance
-
-Untuk menggunakan database ini:
-1. Import file ini ke MySQL/MariaDB
-2. Update konfigurasi database di config/connect.php
-3. Pastikan direktori assets/img/furniture/ sudah dibuat
-4. Login admin default: username=admin, password=password
-*/
 
 -- DATA SAMPLE DISKON
 -- Diskon persen dan nominal untuk beberapa produk furniture
