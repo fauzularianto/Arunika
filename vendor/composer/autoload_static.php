@@ -6,28 +6,6 @@ namespace Composer\Autoload;
 
 class ComposerStaticInit48053fe1209ac8ab186c3eaa9ffa2bd5
 {
-    public static $prefixLengthsPsr4 = array (
-        'S' => 
-        array (
-            'SnapBi\\' => 7,
-        ),
-        'M' => 
-        array (
-            'Midtrans\\' => 9,
-        ),
-    );
-
-    public static $prefixDirsPsr4 = array (
-        'SnapBi\\' => 
-        array (
-            0 => __DIR__ . '/..' . '/midtrans/midtrans-php/SnapBi',
-        ),
-        'Midtrans\\' => 
-        array (
-            0 => __DIR__ . '/..' . '/midtrans/midtrans-php/Midtrans',
-        ),
-    );
-
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
     );
@@ -35,8 +13,6 @@ class ComposerStaticInit48053fe1209ac8ab186c3eaa9ffa2bd5
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit48053fe1209ac8ab186c3eaa9ffa2bd5::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit48053fe1209ac8ab186c3eaa9ffa2bd5::$prefixDirsPsr4;
             $loader->classMap = ComposerStaticInit48053fe1209ac8ab186c3eaa9ffa2bd5::$classMap;
 
         }, null, ClassLoader::class);
