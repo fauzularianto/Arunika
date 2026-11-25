@@ -1,45 +1,25 @@
-name: PHP CI/CD
+name: PHP CI
 
 on:
   push:
-    branches: [ "main" ]   # Atur branch utama Anda
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
+      - name: Checkout code
+        uses: actions/checkout@v3
 
-    - name: Setup PHP
-      uses: shivammathur/setup-php@v2
-      with:
-        php-version: '8.1'   # Atur sesuai versi PHP Anda
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.1"
 
-    - name: Validate PHP syntax
-      run: find . -name "*.php" -exec php -l {} \;
-
-    # Jika ada unit test, aktifkan ini
-    # - name: Run PHPUnit tests
-    #   run: vendor/bin/phpunit
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
-
-    # Contoh deploy via FTP (ke shared hosting/XAMPP server)
-    - name: Deploy to FTP server
-      uses: SamKirkland/FTP-Deploy-Action@v4.3.4
-      with:
-        server: ${{ secrets.FTP_SERVER }}
-        username: ${{ secrets.FTP_USERNAME }}
-        password: ${{ secrets.FTP_PASSWORD }}
-        server-dir: /htdocs/Arunika/   # Atur sesuai path di server Anda
+      - name: Validate PHP syntax
+        run: find . -name "*.php" -exec php -l {} \;
