@@ -56,6 +56,7 @@ CREATE TABLE furniture (
     kategori_id INT NOT NULL,
     nama_furniture VARCHAR(255) NOT NULL,
     harga DECIMAL(10,2) NOT NULL,
+    harga_asli DECIMAL(10,2) NULL,
     stok INT DEFAULT 0,
     gambar_furniture VARCHAR(255),
     deskripsi TEXT,
@@ -86,6 +87,19 @@ CREATE TABLE keranjang (
 ) ENGINE=InnoDB;
 
 -- =====================================================
+-- TABEL WISHLIST
+-- =====================================================
+CREATE TABLE wishlist (
+    wishlist_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    furniture_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_user_furniture_wishlist (user_id, furniture_id),
+    FOREIGN KEY (user_id) REFERENCES user(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (furniture_id) REFERENCES furniture(furniture_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- =====================================================
 -- TABEL ORDERS
 -- =====================================================
 CREATE TABLE orders (
@@ -94,7 +108,8 @@ CREATE TABLE orders (
     nomor_order VARCHAR(20) UNIQUE NOT NULL,
     total_harga DECIMAL(10,2) NOT NULL,
     status_order ENUM('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled') DEFAULT 'pending',
-    metode_pembayaran ENUM('transfer_bank', 'cod', 'e_wallet') NOT NULL,
+    status_pembayaran VARCHAR(30) NOT NULL DEFAULT 'pending',
+    metode_pembayaran VARCHAR(50) NULL DEFAULT NULL,
     alamat_pengiriman TEXT NOT NULL,
     nama_penerima VARCHAR(100) NOT NULL,
     no_hp_penerima VARCHAR(15) NOT NULL,
@@ -542,7 +557,7 @@ DELIMITER ;
 DELIMITER //
 CREATE PROCEDURE Checkout(
     IN p_user_id INT,
-    IN p_metode_pembayaran ENUM('transfer_bank', 'cod', 'e_wallet'),
+    IN p_metode_pembayaran VARCHAR(50),
     IN p_alamat_pengiriman TEXT,
     IN p_nama_penerima VARCHAR(100),
     IN p_no_hp_penerima VARCHAR(15),
@@ -683,3 +698,81 @@ VALUES
 (1, 'ORD-20240603-0004', 4500000, 'shipped', 'transfer_bank', 'Jl. Anggrek No. 12, Jakarta', 'Fajar Andika', '081234567890', '', '2024-06-03 14:20:00', '2024-06-03 15:00:00', '2024-06-04 09:00:00', NULL),
 (2, 'ORD-20240604-0005', 3200000, 'delivered', 'e_wallet', 'Jl. Dahlia No. 3, Bandung', 'Rina Lestari', '082233445566', 'Kirim ke lantai 2', '2024-06-04 11:10:00', '2024-06-04 12:00:00', '2024-06-04 16:00:00', '2024-06-05 10:00:00'),
 (3, 'ORD-20240605-0006', 850000, 'cancelled', 'cod', 'Jl. Flamboyan No. 8, Surabaya', 'Maria Lestari', '083344556677', 'Batal, salah alamat', '2024-06-05 09:00:00', NULL, NULL, NULL);
+
+-- =====================================================
+-- MIGRASI DAN OTOMASI HARGA DISKON
+-- Jalankan blok ini sekali pada database yang sudah ada.
+-- =====================================================
+
+DELIMITER //
+
+CREATE PROCEDURE sinkronkan_harga_diskon()
+BEGIN
+    -- Kembalikan furniture yang tidak memiliki diskon aktif ke harga asli.
+    UPDATE furniture f
+    LEFT JOIN (
+        SELECT furniture_id
+        FROM diskon
+        WHERE is_active = 1
+          AND tanggal_mulai IS NOT NULL
+          AND tanggal_selesai IS NOT NULL
+          AND NOW() BETWEEN tanggal_mulai AND tanggal_selesai
+        GROUP BY furniture_id
+    ) d ON d.furniture_id = f.furniture_id
+    SET f.harga = f.harga_asli,
+        f.harga_asli = NULL
+    WHERE d.furniture_id IS NULL
+      AND f.harga_asli IS NOT NULL;
+
+    -- Terapkan satu diskon aktif terbaru ke harga furniture.
+    UPDATE furniture f
+    JOIN (
+        SELECT d1.*
+        FROM diskon d1
+        JOIN (
+            SELECT furniture_id, MAX(diskon_id) AS diskon_id
+            FROM diskon
+            WHERE is_active = 1
+              AND tanggal_mulai IS NOT NULL
+              AND tanggal_selesai IS NOT NULL
+              AND NOW() BETWEEN tanggal_mulai AND tanggal_selesai
+            GROUP BY furniture_id
+        ) d2 ON d2.diskon_id = d1.diskon_id
+    ) d ON d.furniture_id = f.furniture_id
+    SET f.harga_asli = COALESCE(f.harga_asli, f.harga),
+        f.harga = CASE d.tipe
+            WHEN 'persen' THEN GREATEST(COALESCE(f.harga_asli, f.harga) * (1 - d.nilai / 100), 0)
+            ELSE GREATEST(COALESCE(f.harga_asli, f.harga) - d.nilai, 0)
+        END;
+END//
+
+CREATE TRIGGER diskon_after_insert
+AFTER INSERT ON diskon
+FOR EACH ROW
+BEGIN
+    CALL sinkronkan_harga_diskon();
+END//
+
+CREATE TRIGGER diskon_after_update
+AFTER UPDATE ON diskon
+FOR EACH ROW
+BEGIN
+    CALL sinkronkan_harga_diskon();
+END//
+
+CREATE TRIGGER diskon_after_delete
+AFTER DELETE ON diskon
+FOR EACH ROW
+BEGIN
+    CALL sinkronkan_harga_diskon();
+END//
+
+DELIMITER ;
+
+SET GLOBAL event_scheduler = ON;
+
+CREATE EVENT IF NOT EXISTS sinkronkan_harga_diskon_event
+ON SCHEDULE EVERY 1 MINUTE
+DO CALL sinkronkan_harga_diskon();
+
+CALL sinkronkan_harga_diskon();

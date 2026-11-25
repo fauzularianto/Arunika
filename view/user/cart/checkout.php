@@ -40,6 +40,8 @@ $res = $stmt->get_result();
 $items = [];
 $total = 0;
 while ($row = $res->fetch_assoc()) {
+    $row['harga'] = (int)$row['harga'];
+    $row['subtotal'] = $row['harga'] * (int)$row['jumlah'];
     $items[] = $row;
     $total += $row['subtotal'];
 }

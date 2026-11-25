@@ -40,6 +40,8 @@ $res = $stmt->get_result();
 $items = [];
 $total = 0;
 while ($row = $res->fetch_assoc()) {
+    $row['harga'] = (int)$row['harga'];
+    $row['subtotal'] = $row['harga'] * (int)$row['jumlah'];
     $items[] = $row;
     $total += $row['subtotal'];
 }
@@ -56,20 +58,26 @@ $nama_penerima = $_POST['nama_penerima'] ?? $nama;
 $no_hp_penerima = $_POST['no_hp_penerima'] ?? $no_hp;
 $catatan = $_POST['catatan'] ?? '';
 
-// Generate order_id sesuai format Midtrans
-$order_id = 'ORD' . date('YmdHis') . rand(1000,9999);
-
-// Insert ke database dengan order_id tersebut
 $status_order = 'pending';
-$stmt = $conn->prepare("INSERT INTO orders (user_id, order_id, total_harga, status_order, metode_pembayaran, alamat_pengiriman, nama_penerima, no_hp_penerima, catatan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-$stmt->bind_param('isdssssss', $user_id, $order_id, $total, $status_order, $metode_pembayaran, $alamat_pengiriman, $nama_penerima, $no_hp_penerima, $catatan);
+$stmt = $conn->prepare("INSERT INTO orders (user_id, total_harga, status_order, metode_pembayaran, alamat_pengiriman, nama_penerima, no_hp_penerima, catatan) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+$stmt->bind_param('idssssss', $user_id, $total, $status_order, $metode_pembayaran, $alamat_pengiriman, $nama_penerima, $no_hp_penerima, $catatan);
 $stmt->execute();
 $new_id_order = $stmt->insert_id;
 $stmt->close();
 
+$stmt = $conn->prepare("SELECT nomor_order FROM orders WHERE order_id = ?");
+$stmt->bind_param('i', $new_id_order);
+$stmt->execute();
+$stmt->bind_result($order_id);
+if (!$stmt->fetch()) {
+    $stmt->close();
+    die('Gagal mendapatkan nomor pesanan.');
+}
+$stmt->close();
+
 // Pindahkan item keranjang ke detail_order
 foreach ($items as $item) {
-    $stmt = $conn->prepare("INSERT INTO detail_order (id_order, furniture_id, jumlah, harga_satuan, subtotal) VALUES (?, ?, ?, ?, ?)");
+    $stmt = $conn->prepare("INSERT INTO detail_order (order_id, furniture_id, jumlah, harga_satuan, subtotal) VALUES (?, ?, ?, ?, ?)");
     $stmt->bind_param('iiidd', $new_id_order, $item['furniture_id'], $item['jumlah'], $item['harga'], $item['subtotal']);
     $stmt->execute();
     $stmt->close();
@@ -92,6 +100,10 @@ $item_details = array_map(function($item) {
 }, $items);
 
 // Data untuk Payment Link API
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$app_base_path = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'])), '/\\');
+$finish_url = $scheme . '://' . $_SERVER['HTTP_HOST'] . $app_base_path . '/view/user/order/index.php';
+
 $data = [
     "transaction_details" => [
         "order_id" => $order_id,
@@ -118,7 +130,7 @@ $data = [
         "address" => $alamat_pengiriman
     ],
     "callbacks" => [
-        "finish" => "http://arunika.42web.io/Arunika/view/user/order/index.php?order_id=" . $order_id
+        "finish" => $finish_url
     ]
 ];
 
@@ -148,13 +160,13 @@ $result = json_decode($response, true);
 if (isset($result['payment_url'])) {
     $payment_link = $result['payment_url'];
     // Simpan payment_link ke database
-    $stmt = $conn->prepare("UPDATE orders SET payment_link = ? WHERE id_order = ?");
+    $stmt = $conn->prepare("UPDATE orders SET payment_link = ? WHERE order_id = ?");
     $stmt->bind_param('si', $payment_link, $new_id_order);
     $stmt->execute();
     $stmt->close();
 
-    // Redirect ke payment link
-    header('Location: /Arunika/view/user/order/index.php');
+    // Redirect langsung ke halaman pembayaran.
+    header('Location: ' . $payment_link);
     exit();
 } else {
     // Tampilkan error detail jika unauthorized

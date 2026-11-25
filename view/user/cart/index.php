@@ -6,6 +6,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 include_once $_SERVER['DOCUMENT_ROOT'] . '/Arunika/config/connect.php';
 $user_id = $_SESSION['user_id'];
+$userDashboardSection = 'cart';
 // Ambil data keranjang user
 $q = $conn->query("SELECT k.*, f.nama_furniture, f.gambar_furniture, f.harga, f.stok FROM keranjang k JOIN furniture f ON k.furniture_id = f.furniture_id WHERE k.user_id = $user_id");
 $cart = [];
@@ -20,8 +21,8 @@ while ($row = $rq->fetch_assoc()) {
 }
 ob_start();
 ?>
-<div class="container py-4">
-  <div class="row">
+<div class="container-fluid px-4 px-xl-5 py-4 cart-page">
+  <div class="row g-4">
     <div class="col-lg-8 mb-4">
       <h2 class="mb-3">Keranjang</h2>
       <?php if (isset($_SESSION['message'])): ?>
@@ -53,24 +54,34 @@ ob_start();
             <?php foreach ($cart as $item): ?>
               <div class="cart-item d-flex align-items-center border-bottom py-3" data-id="<?= $item['keranjang_id'] ?>">
                 <input type="checkbox" class="form-check-input cart-check me-3">
-                <img src="/Arunika/assets/img/<?= htmlspecialchars($item['gambar_furniture'] ?? 'noimage.jpg') ?>" alt="<?= htmlspecialchars($item['nama_furniture']) ?>" style="width:64px; height:64px; object-fit:cover; border-radius:8px; margin-right:16px;">
-                <div class="flex-grow-1">
-                  <div class="fw-bold mb-1"><?= htmlspecialchars($item['nama_furniture']) ?></div>
-                  <div class="text-muted small mb-1">Stok: <?= $item['stok'] ?></div>
-                  <form method="post" action="/Arunika/controller/keranjang_update.php" class="d-flex align-items-center gap-2 mb-0" style="max-width:200px;">
-                    <input type="hidden" name="keranjang_id" value="<?= $item['keranjang_id'] ?>">
-                    <button type="button" data-action="minus" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
-                    <input type="text" name="jumlah" class="form-control form-control-sm text-center item-qty" value="<?= $item['jumlah'] ?>" style="width:48px;" readonly>
-                    <button type="button" data-action="plus" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
-                  </form>
+                <a href="/Arunika/view/user/product/detail.php?id=<?= (int)$item['furniture_id'] ?>" class="cart-furniture-link d-flex align-items-center flex-grow-1" style="text-decoration:none;color:inherit;min-width:0;">
+                  <img src="/Arunika/assets/img/<?= htmlspecialchars($item['gambar_furniture'] ?? 'noimage.jpg') ?>" alt="<?= htmlspecialchars($item['nama_furniture']) ?>" style="width:96px; height:96px; object-fit:cover; border-radius:10px; margin-right:18px;">
+                  <div class="flex-grow-1">
+                    <div class="fw-bold mb-1 fs-6"><?= htmlspecialchars($item['nama_furniture']) ?></div>
+                    <div class="text-muted mb-1" style="font-size:0.9rem;">Stok: <?= (int)$item['stok'] ?></div>
+                  </div>
+                </a>
+                <div class="cart-item-actions d-grid ms-3">
+                  <div class="cart-action-row">
+                    <div class="text-end cart-price-stack">
+                      <div class="fw-bold item-price" data-price="<?= $item['harga'] ?>">Rp<?= number_format($item['harga'],0,',','.') ?></div>
+                      <?php if ($item['harga_satuan'] > $item['harga']): ?>
+                        <div class="text-decoration-line-through text-muted small">Rp<?= number_format($item['harga_satuan'],0,',','.') ?></div>
+                      <?php endif; ?>
+                    </div>
+                  </div>
+                  <div class="cart-action-row qty-row">
+                    <form method="post" action="/Arunika/controller/keranjang_update.php" class="qty-controls d-none d-flex align-items-center gap-2">
+                      <input type="hidden" name="keranjang_id" value="<?= $item['keranjang_id'] ?>">
+                      <button type="button" data-action="minus" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
+                      <input type="text" name="jumlah" class="form-control form-control-sm text-center item-qty" value="<?= $item['jumlah'] ?>" style="width:48px;" readonly>
+                      <button type="button" data-action="plus" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
+                    </form>
+                  </div>
+                  <button type="button" class="btn btn-delete" data-id="<?= $item['keranjang_id'] ?>" title="Hapus" aria-label="Hapus barang">
+                    <i class="fa fa-trash"></i>
+                  </button>
                 </div>
-                <div class="text-end me-3">
-                  <div class="fw-bold item-price" data-price="<?= $item['harga'] ?>">Rp<?= number_format($item['harga'],0,',','.') ?></div>
-                  <?php if ($item['harga_satuan'] > $item['harga']): ?>
-                    <div class="text-decoration-line-through text-muted small">Rp<?= number_format($item['harga_satuan'],0,',','.') ?></div>
-                  <?php endif; ?>
-                </div>
-                <button type="button" class="btn btn-link text-danger btn-delete ms-2" data-id="<?= $item['keranjang_id'] ?>" title="Hapus"><i class="fa fa-trash"></i></button>
               </div>
             <?php endforeach; ?>
           <?php endif; ?>
@@ -100,7 +111,7 @@ ob_start();
       </div>
     </div>
     <div class="col-lg-4">
-      <div class="card p-3 sticky-top mt-5" style="top:120px;">
+      <div class="cart-summary card p-3 sticky-top" style="top:120px;">
         <h5 class="mb-3">Ringkasan belanja</h5>
         <div class="d-flex justify-content-between mb-2">
           <span>Total</span>
@@ -116,8 +127,52 @@ ob_start();
   </div>
 </div>
 <style>
+.cart-page { max-width: 1600px; }
+.cart-summary { margin-top: 52px; }
 .cart-item { transition: background 0.2s; }
 .cart-item:hover { background: #f7f7fa; }
+.cart-item .cart-furniture-link { min-width: 0; }
+.cart-item-actions {
+  display: grid;
+  grid-template-columns: 132px 58px;
+  grid-template-rows: 58px 58px;
+  width: 190px;
+  flex-shrink: 0;
+}
+.cart-action-row {
+  grid-column: 1;
+  width: 132px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+}
+.cart-action-row.qty-row { grid-row: 2; }
+.cart-price-stack { width: 100%; height: 58px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; margin: 0; padding: 0; }
+.item-price { font-size: 1rem; line-height: 1.2; }
+.qty-controls { width: 132px; height: 58px; justify-content: center; flex-shrink: 0; }
+.btn-delete {
+  width: 58px;
+  height: 116px;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  color: #dc3545;
+  opacity: 0.25;
+  background: transparent;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+.btn-delete i { font-size: 1.25rem; }
+.btn-delete:hover,
+.btn-delete:focus-visible {
+  opacity: 1;
+  background: transparent;
+  color: #dc3545;
+}
 /* Grid rekomendasi agar lebar sama dengan keranjang */
 .card .row-cols-md-4 { margin-left: 0; margin-right: 0; }
 .card .col { padding-left: 0.5rem; padding-right: 0.5rem; }
@@ -125,11 +180,13 @@ ob_start();
 .card-body { display: flex; flex-direction: column; justify-content: flex-start; padding-bottom: 1rem; }
 .btn-rekom-add { margin-top: auto; }
 @media (max-width: 991px) {
+  .cart-summary { margin-top: 0; }
   .card .row-cols-md-4 { row-gap: 1rem; }
 }
 @media (max-width: 600px) {
   .cart-item { flex-direction: column; align-items: flex-start !important; }
   .cart-item img { margin-bottom: 8px; }
+  .cart-item-actions { width: 190px; margin-left: 0 !important; justify-self: flex-end; }
 }
 </style>
 <script>
@@ -164,8 +221,19 @@ function updateJenisBarangLabel() {
 
 selectAll && selectAll.addEventListener('change', function() {
   document.querySelectorAll('.cart-check').forEach(cb => cb.checked = this.checked);
+  updateQuantityControls();
   updateTotal();
 });
+
+function updateQuantityControls() {
+  document.querySelectorAll('.cart-item').forEach(item => {
+    const checkbox = item.querySelector('.cart-check');
+    const controls = item.querySelector('.qty-controls');
+    if (controls) {
+      controls.classList.toggle('d-none', !checkbox.checked);
+    }
+  });
+}
 
 // Attach event handler checklist per-item (dan update label) setelah setiap refresh
 function attachChecklistEvents() {
@@ -174,6 +242,7 @@ function attachChecklistEvents() {
       let all = document.querySelectorAll('.cart-check').length;
       let checked = document.querySelectorAll('.cart-check:checked').length;
       selectAll.checked = (all === checked);
+      updateQuantityControls();
       updateTotal();
       updateCheckoutIds();
     });
@@ -184,6 +253,7 @@ function attachChecklistEvents() {
 // Inisialisasi total dan checklist event
 updateTotal();
 attachChecklistEvents();
+updateQuantityControls();
 updateCheckoutIds();
 
 // --- AJAX KERANJANG ---
@@ -214,40 +284,56 @@ cartList.addEventListener('click', async function(e) {
     if(data.success){
       let qtyInput = form.querySelector('.item-qty');
       qtyInput.value = data.jumlah;
-      showToast(data.message, 'success');
       updateTotal();
       attachChecklistEvents();
-    }else{
-      showToast(data.message, 'danger');
+      updateQuantityControls();
     }
   }
   // Hapus item
   if (e.target.closest('.btn-delete')) {
-    if(!confirm('Hapus barang dari keranjang?')) return;
     const btn = e.target.closest('.btn-delete');
-    const keranjang_id = btn.dataset.id;
-    btn.disabled = true;
+    openDeleteModal(btn.dataset.id, btn);
+  }
+});
+let pendingDeleteButton = null;
+let pendingDeleteId = null;
+
+function openDeleteModal(keranjangId, button) {
+  pendingDeleteId = keranjangId;
+  pendingDeleteButton = button;
+  const modal = new bootstrap.Modal(document.getElementById('deleteCartModal'));
+  modal.show();
+}
+
+const confirmDeleteCart = document.getElementById('confirm-delete-cart');
+confirmDeleteCart && confirmDeleteCart.addEventListener('click', async function() {
+  if (!pendingDeleteId) return;
+  const btn = pendingDeleteButton;
+  btn.disabled = true;
+  try {
     let res = await fetch('/Arunika/controller/keranjang_delete_ajax.php', {
       method: 'POST',
       headers: {'Content-Type':'application/x-www-form-urlencoded'},
-      body: `keranjang_id=${keranjang_id}`
+      body: `keranjang_id=${pendingDeleteId}`
     });
     let data = await res.json();
     btn.disabled = false;
     if(data.success){
       btn.closest('.cart-item').remove();
-      showToast(data.message, 'success');
       updateTotal();
       attachChecklistEvents();
+      updateQuantityControls();
       // Tambahan: jika sudah tidak ada cart-item, tampilkan pesan keranjang kosong
       if(document.querySelectorAll('.cart-item').length === 0) {
         cartList.innerHTML = '<div class="alert alert-info">Keranjang kosong.</div>';
         cartTotal.innerText = 'Rp0';
         checkoutBtn.disabled = true;
       }
-    }else{
-      showToast(data.message, 'danger');
     }
+  } finally {
+    bootstrap.Modal.getInstance(document.getElementById('deleteCartModal')).hide();
+    pendingDeleteId = null;
+    pendingDeleteButton = null;
   }
 });
 // Tambah dari rekomendasi
@@ -271,6 +357,7 @@ rekomBtns.forEach(btn => {
       cartList.innerHTML = cartHtml;
       updateTotal();
       attachChecklistEvents();
+      updateQuantityControls();
       updateCheckoutIds();
     }
   });
@@ -304,6 +391,21 @@ checkoutForm && checkoutForm.addEventListener('submit', function(e){
   }
 });
 </script>
+<div class="modal fade" id="deleteCartModal" tabindex="-1" aria-labelledby="deleteCartModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteCartModalLabel">Hapus barang</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Batal"></button>
+      </div>
+      <div class="modal-body">Apakah Anda yakin ingin menghapus barang ini dari keranjang?</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-danger" id="confirm-delete-cart">Hapus</button>
+      </div>
+    </div>
+  </div>
+</div>
 <?php
 $content = ob_get_clean();
 include $_SERVER['DOCUMENT_ROOT'] . '/Arunika/view/user/master.php'; 

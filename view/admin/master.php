@@ -2,7 +2,9 @@
 if (!isset($title)) {
     $title = 'Admin - Arunika';
 }
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 if (!isset($_SESSION['admin_id'])) {
     header('Location: /Arunika/view/admin/auth/signin.php');
     exit();

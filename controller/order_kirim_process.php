@@ -1,41 +1,63 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
-
+include_once $_SERVER['DOCUMENT_ROOT'] . '/Arunika/controller/admin_access.php';
+requireAdminRole(['admin', 'super_admin']);
+requireAdminCsrfToken();
 include_once $_SERVER['DOCUMENT_ROOT'] . '/Arunika/config/connect.php';
-$id_order = intval($_GET['id']);
-$sql = "UPDATE orders SET status_order = 'Sedang Dikirim' WHERE id_order = ?";
-$stmt = $conn->prepare($sql);
-$stmt->bind_param('i', $id_order);
-$stmt->execute();
-$stmt->close();
-echo "Update status OK<br>";
 
-// 1. Ambil semua detail order ke array
-$stmt = $conn->prepare("SELECT furniture_id, jumlah FROM detail_order WHERE id_order = ?");
-$stmt->bind_param('i', $id_order);
+$order_id = (int)($_POST['order_id'] ?? 0);
+if ($order_id <= 0) {
+    setOrderActionMessage('Pesanan tidak valid.', 'danger');
+    header('Location: /Arunika/view/admin/data_order/index.php');
+    exit();
+}
+
+$conn->begin_transaction();
+$stmt = $conn->prepare("UPDATE orders SET status_order = 'shipped', tanggal_pengiriman = NOW() WHERE order_id = ? AND LOWER(status_order) IN ('processing', 'confirmed', 'sedang diproses')");
+$stmt->bind_param('i', $order_id);
+$stmt->execute();
+$orderUpdated = $stmt->affected_rows === 1;
+$stmt->close();
+
+if (!$orderUpdated) {
+    $conn->rollback();
+    setOrderActionMessage('Pesanan tidak ditemukan atau belum berstatus sedang diproses.', 'warning');
+    header('Location: /Arunika/view/admin/data_order/index.php');
+    exit();
+}
+
+$stmt = $conn->prepare("SELECT furniture_id, jumlah FROM detail_order WHERE order_id = ?");
+$stmt->bind_param('i', $order_id);
 $stmt->execute();
 $stmt->bind_result($furniture_id, $jumlah);
 $details = [];
 while ($stmt->fetch()) {
-    $details[] = ['furniture_id' => $furniture_id, 'jumlah' => $jumlah];
+    $details[] = ['furniture_id' => (int)$furniture_id, 'jumlah' => (int)$jumlah];
 }
 $stmt->close();
 
 if (empty($details)) {
-    echo "Tidak ada detail order ditemukan untuk id_order $id_order<br>";
-} else {
-    // 2. Update stok di luar loop fetch
-    foreach ($details as $item) {
-        $update = $conn->prepare("UPDATE furniture SET stok = stok - ? WHERE furniture_id = ?");
-        $update->bind_param('ii', $item['jumlah'], $item['furniture_id']);
-        $update->execute();
-        $update->close();
-        echo "Kurangi stok furniture_id={$item['furniture_id']}, jumlah={$item['jumlah']}<br>";
+    $conn->rollback();
+    setOrderActionMessage('Pesanan tidak memiliki detail produk.', 'danger');
+    header('Location: /Arunika/view/admin/data_order/index.php');
+    exit();
+}
+
+foreach ($details as $item) {
+    $stmt = $conn->prepare("UPDATE furniture SET stok = stok - ? WHERE furniture_id = ? AND stok >= ?");
+    $stmt->bind_param('iii', $item['jumlah'], $item['furniture_id'], $item['jumlah']);
+    $stmt->execute();
+    $stockUpdated = $stmt->affected_rows === 1;
+    $stmt->close();
+
+    if (!$stockUpdated) {
+        $conn->rollback();
+        setOrderActionMessage('Stok produk tidak mencukupi; pesanan belum dapat dikirim.', 'danger');
+        header('Location: /Arunika/view/admin/data_order/index.php');
+        exit();
     }
 }
 
-header('Location: ../view/admin/data_order/index.php');
+$conn->commit();
+setOrderActionMessage('Pesanan berstatus sedang dikirim.');
+header('Location: /Arunika/view/admin/data_order/index.php');
 exit();
-?>

@@ -136,17 +136,47 @@ ob_start();
 .furniture-item:hover .furniture-overlay {
     opacity: 1;
 }
-.furniture-price {
-    font-size: 1.2rem;
-    font-weight: bold;
-    margin-bottom: 0.5rem;
-}
 .furniture-category {
     font-size: 0.9rem;
     opacity: 0.9;
 }
 .furniture-info {
     padding: 1rem;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 190px;
+}
+.furniture-name-container {
+    color: #25212a;
+    font-weight: 600;
+    line-height: 1.35;
+    margin-bottom: 0.5rem;
+    min-height: 2.8rem;
+    text-align: center;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+.furniture-description-container {
+    color: #666;
+    flex: 1;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    margin-bottom: 0.75rem;
+    text-align: center;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+}
+.furniture-price-container {
+    color: #222;
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-top: auto;
+    text-align: center;
 }
 .btn-group .btn {
     border-radius: 20px;
@@ -235,26 +265,34 @@ function renderFurnitureGrid() {
         document.getElementById('pagination').innerHTML = '';
         return;
     }
-    grid.innerHTML = items.map(row => `
-        <a href="/Arunika/view/user/product/detail.php?id=${row.furniture_id}" class="designer-card furniture-item" data-kategori="${row.nama_kategori}" style="text-decoration:none; color:inherit;">
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
+    grid.innerHTML = items.map(row => {
+        const description = String(row.deskripsi ?? '').trim();
+        return `
+        <a href="/Arunika/view/user/product/detail.php?id=${Number(row.furniture_id)}" class="designer-card furniture-item" data-kategori="${escapeHtml(row.nama_kategori)}" style="text-decoration:none; color:inherit;">
             <div class="furniture-image-container">
                 ${row.gambar_furniture ?
-                    `<img src="/Arunika/assets/img/${row.gambar_furniture}" class="designer-img" alt="${row.nama_furniture}" style="width: 100%; height: 200px; object-fit: cover;">` :
+                    `<img src="/Arunika/assets/img/${escapeHtml(row.gambar_furniture)}" class="designer-img" alt="${escapeHtml(row.nama_furniture)}" style="width: 100%; height: 200px; object-fit: cover;">` :
                     `<div class="designer-img" style="width: 100%; height: 200px; background: #f8f9fa; display: flex; align-items: center; justify-content: center;"><i class='fas fa-image text-muted' style='font-size: 3rem;'></i></div>`
                 }
                 <div class="furniture-overlay">
-                    <div class="furniture-price">Rp ${parseInt(row.harga).toLocaleString('id-ID')}</div>
-                    <div class="furniture-category">${row.nama_kategori}</div>
-            </div>
+                    <div class="furniture-category">${escapeHtml(row.nama_kategori)}</div>
+                </div>
             </div>
             <div class="furniture-info">
-                <div class="designer-name" style="text-align:center; margin: 0.7rem 0 0.3rem 0; font-weight: 600;">
-                    ${row.nama_furniture.length > 32 ? row.nama_furniture.substring(0,32)+'...' : row.nama_furniture}
-            </div>
-                ${row.deskripsi ? `<div class="furniture-description" style="text-align:center; color: #666; font-size: 0.9rem; margin-bottom: 1rem;">${row.deskripsi.length > 100 ? row.deskripsi.substring(0,100)+'...' : row.deskripsi}</div>` : ''}
+                <div class="furniture-name-container">${escapeHtml(row.nama_furniture)}</div>
+                <div class="furniture-description-container">${escapeHtml(description || 'Deskripsi belum tersedia.')}</div>
+                <div class="furniture-price-container">Rp ${Number(row.harga).toLocaleString('id-ID')}</div>
             </div>
         </a>
-    `).join('');
+    `;
+    }).join('');
     renderPagination();
 }
 

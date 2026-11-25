@@ -17,10 +17,8 @@ while ($row = $fq->fetch_assoc()) {
 // Ambil data promo dari furniture yang memiliki diskon aktif
 $promo = [];
 $pq = $conn->query("SELECT f.*, k.nama_kategori, d.tipe, d.nilai, d.keterangan,
-    CASE 
-        WHEN d.tipe = 'persen' THEN f.harga / (1 - d.nilai/100)
-        ELSE f.harga + d.nilai
-    END AS harga_lama,
+    COALESCE(f.harga_asli, f.harga) AS harga_lama,
+    f.harga AS harga_promo,
     CASE 
         WHEN d.tipe = 'persen' THEN d.nilai
         ELSE (d.nilai / f.harga) * 100
@@ -36,9 +34,9 @@ $pq = $conn->query("SELECT f.*, k.nama_kategori, d.tipe, d.nilai, d.keterangan,
 while ($row = $pq->fetch_assoc()) {
     $promo[] = $row;
 }
-// Produk terlaris (random 10 furniture)
+// Rekomendasi untuk Anda (25 furniture acak)
 $terlaris = [];
-$tq = $conn->query("SELECT f.*, k.nama_kategori FROM furniture f JOIN kategori k ON f.kategori_id = k.kategori_id WHERE f.is_active = 1 ORDER BY RAND() LIMIT 10");
+$tq = $conn->query("SELECT f.*, k.nama_kategori FROM furniture f JOIN kategori k ON f.kategori_id = k.kategori_id WHERE f.is_active = 1 ORDER BY RAND() LIMIT 25");
 while ($row = $tq->fetch_assoc()) {
     $terlaris[] = $row;
 }
@@ -59,7 +57,7 @@ while ($row = $tq->fetch_assoc()) {
 
 <!-- KATEGORI UTAMA -->
 <section class="kategori-arunika">
-  <h2 class="section-title">Kategori Populer</h2>
+  <h2 class="section-title">Pilihan Furniture</h2>
   <div class="kategori-grid">
     <?php foreach ($kategori as $k): ?>
       <a href="#furniture-section" class="kategori-card kategori-link" data-kategori="<?= htmlspecialchars($k['nama_kategori']) ?>">
@@ -95,7 +93,7 @@ while ($row = $tq->fetch_assoc()) {
                     Hemat Rp<?= number_format($p['nilai'],0,',','.') ?>
                   <?php endif; ?>
                 </div>
-                <div class="promo-price">Rp<?= number_format($p['harga'],0,',','.') ?></div>
+                <div class="promo-price">Rp<?= number_format($p['harga_promo'],0,',','.') ?></div>
                 <div class="promo-keterangan"><?= htmlspecialchars($p['keterangan']) ?></div>
             </div>
             </a>
@@ -113,11 +111,14 @@ while ($row = $tq->fetch_assoc()) {
   <h2 class="section-title">Produk Terpilih untuk Hunian Anda</h2>
   <p class="rekomendasi-subtitle">Koleksi furniture berkualitas tinggi yang telah dikurasi khusus untuk memenuhi kebutuhan interior modern</p>
   <div class="unggulan-grid">
-    <?php foreach (array_slice($terlaris,0,15) as $t): ?>
+    <?php foreach ($terlaris as $t): ?>
       <a href="/Arunika/view/user/product/detail.php?id=<?= $t['furniture_id'] ?>" class="unggulan-card" style="text-decoration:none; color:inherit;">
         <img src="/Arunika/assets/img/<?= htmlspecialchars($t['gambar_furniture'] ?? 'noimage.jpg') ?>" alt="<?= htmlspecialchars($t['nama_furniture']) ?>">
-        <div class="unggulan-title"><?= htmlspecialchars($t['nama_furniture']) ?></div>
-        <div class="unggulan-price">Rp<?= number_format($t['harga'],0,',','.') ?></div>
+        <div class="unggulan-info">
+          <div class="unggulan-title"><?= htmlspecialchars($t['nama_furniture']) ?></div>
+          <div class="unggulan-description"><?= htmlspecialchars($t['deskripsi'] ?: 'Deskripsi belum tersedia.', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></div>
+          <div class="unggulan-price">Rp<?= number_format($t['harga'],0,',','.') ?></div>
+        </div>
       </a>
     <?php endforeach; ?>
             </div>
@@ -148,43 +149,6 @@ while ($row = $tq->fetch_assoc()) {
       <div class="benefit-desc">Layanan pelanggan 24/7 siap membantu</div>
     </div>
         </div>
-</section>
-
-<!-- TESTIMONI/ULASAN -->
-<section class="testimoni-arunika">
-  <h2 class="section-title">Masih Ragu dengan Kualitas Kami?</h2>
-  <p class="testimoni-subtitle">Lihat bagaimana ribuan pelanggan puas dengan pengalaman belanja di Arunika</p>
-  <div class="testimoni-grid">
-    <div class="testimoni-card">
-      <img src="/Arunika/assets/img/person1.jpg" class="testimoni-img" alt="User 1">
-      <div class="testimoni-nama">Fajar Andika</div>
-      <div class="testimoni-rating">★★★★★</div>
-      <div class="testimoni-isi">Produk berkualitas, pengiriman cepat, dan CS sangat membantu!</div>
-    </div>
-    <div class="testimoni-card">
-      <img src="/Arunika/assets/img/person2.jpg" class="testimoni-img" alt="User 2">
-      <div class="testimoni-nama">Rina Lestari</div>
-      <div class="testimoni-rating">★★★★★</div>
-      <div class="testimoni-isi">Banyak pilihan furniture, harga bersaing, dan promo menarik.</div>
-    </div>
-    <div class="testimoni-card">
-      <img src="/Arunika/assets/img/person3.jpg" class="testimoni-img" alt="User 3">
-      <div class="testimoni-nama">Maria Lestari</div>
-      <div class="testimoni-rating">★★★★★</div>
-      <div class="testimoni-isi">Sangat puas belanja di Arunika, pasti akan order lagi!</div>
-    </div>
-</div>
-</section>
-
-<!-- INSPIRASI RUANG (OPSIONAL) -->
-<section class="inspirasi-arunika">
-  <h2 class="section-title">Inspirasi Ruang</h2>
-  <div class="inspirasi-grid">
-    <div class="inspirasi-card"><img src="/Arunika/assets/img/interior2.jpg" alt="Inspirasi 1"><div>Ruang Tamu Modern</div></div>
-    <div class="inspirasi-card"><img src="/Arunika/assets/img/interior3.jpeg" alt="Inspirasi 2"><div>Ruang Keluarga Nyaman</div></div>
-    <div class="inspirasi-card"><img src="/Arunika/assets/img/interior4.jpeg" alt="Inspirasi 3"><div>Kamar Tidur Minimalis</div></div>
-    <div class="inspirasi-card"><img src="/Arunika/assets/img/interior5.jpg" alt="Inspirasi 4"><div>Sudut Kerja Fungsional</div></div>
-  </div>
 </section>
 
 <style>
@@ -397,7 +361,6 @@ while ($row = $tq->fetch_assoc()) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-bottom: 1.5rem;
   min-height: 320px;
   max-width: 260px;
   margin: 0 auto;
@@ -409,13 +372,33 @@ while ($row = $tq->fetch_assoc()) {
   object-fit: cover;
   border-radius: 20px 20px 0 0;
 }
+.unggulan-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 0.75rem 1.25rem;
+}
 .unggulan-title {
   font-weight: 600;
   font-size: 1.1rem;
   margin: 1.2rem 0 0.5rem 0;
   text-align: center;
 }
+.unggulan-description {
+  flex: 1;
+  color: #666;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  margin-bottom: 0.75rem;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
 .unggulan-price {
+  margin-top: auto;
   font-weight: bold;
   font-size: 1.3rem;
   color: #222;
@@ -482,100 +465,6 @@ while ($row = $tq->fetch_assoc()) {
   line-height: 1.4;
 }
 
-.testimoni-arunika {
-  background: #fff;
-  padding: 2rem 0 2rem 0;
-}
-.testimoni-subtitle {
-  text-align: center;
-  font-size: 1.1rem;
-  color: #666;
-  margin-bottom: 2rem;
-  max-width: 600px;
-  margin-left: auto;
-  margin-right: auto;
-}
-.testimoni-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2rem;
-  justify-content: center;
-  align-items: stretch;
-  max-width: 1100px;
-  margin: 0 auto;
-}
-.testimoni-card {
-  background: #faece6;
-  border-radius: 16px;
-  box-shadow: 0 2px 12px #0001;
-  padding: 2rem 1.5rem;
-  text-align: center;
-  color: #222;
-  font-size: 1rem;
-  flex: 1 1 220px;
-  max-width: 320px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.testimoni-img {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  object-fit: cover;
-  margin-bottom: 1rem;
-  border: 3px solid #fff;
-  box-shadow: 0 2px 8px #0001;
-}
-.testimoni-nama {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 0.7rem;
-}
-.testimoni-rating {
-  color: #FFD600;
-  font-size: 1.3rem;
-  margin-bottom: 1.1rem;
-}
-.testimoni-isi {
-  font-size: 1rem;
-  color: #444;
-  margin-bottom: 0.2rem;
-}
-
-.inspirasi-arunika {
-  background: #faece6;
-  padding: 2rem 0 2rem 0;
-}
-.inspirasi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.5rem;
-  max-width: 1100px;
-  margin: 0 auto;
-}
-.inspirasi-card {
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 2px 12px #0001;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-bottom: 1rem;
-}
-.inspirasi-card img {
-  width: 100%;
-  height: 120px;
-  object-fit: cover;
-}
-.inspirasi-card div {
-  font-weight: 600;
-  font-size: 1rem;
-  margin: 0.7rem 0 0.3rem 0;
-  text-align: center;
-}
 </style>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@9/swiper-bundle.min.css" />

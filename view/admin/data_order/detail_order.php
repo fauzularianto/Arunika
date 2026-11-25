@@ -1,5 +1,7 @@
 <?php
 ob_start();
+include_once $_SERVER['DOCUMENT_ROOT'] . '/Arunika/controller/admin_access.php';
+requireAdminRole(['admin', 'super_admin']);
 include_once $_SERVER['DOCUMENT_ROOT'] . '/Arunika/config/connect.php';
 
 if (!isset($_GET['id'])) {
@@ -7,10 +9,10 @@ if (!isset($_GET['id'])) {
     exit;
 }
 
-$id_order = intval($_GET['id']);
-$sql = "SELECT * FROM orders WHERE id_order = ?";
+$order_id = (int)$_GET['id'];
+$sql = "SELECT * FROM orders WHERE order_id = ?";
 $stmt = $conn->prepare($sql);
-$stmt->bind_param('i', $id_order);
+$stmt->bind_param('i', $order_id);
 $stmt->execute();
 $result = $stmt->get_result();
 $order = $result->fetch_assoc();
@@ -26,7 +28,7 @@ if (!$order) {
     <?php foreach ($order as $key => $value): ?>
         <tr>
             <th><?= htmlspecialchars($key) ?></th>
-            <td><?= htmlspecialchars($value) ?></td>
+            <td><?= htmlspecialchars($key === 'status_order' && strtolower((string)$value) === 'delivered' ? 'Diterima' : (string)$value) ?></td>
         </tr>
     <?php endforeach; ?>
 </table>

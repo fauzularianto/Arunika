@@ -17,10 +17,8 @@ while ($row = $fq->fetch_assoc()) {
 // Ambil data promo dari furniture yang memiliki diskon aktif
 $promo = [];
 $pq = $conn->query("SELECT f.*, k.nama_kategori, d.tipe, d.nilai, d.keterangan,
-    CASE 
-        WHEN d.tipe = 'persen' THEN f.harga / (1 - d.nilai/100)
-        ELSE f.harga + d.nilai
-    END AS harga_lama,
+    COALESCE(f.harga_asli, f.harga) AS harga_lama,
+    f.harga AS harga_promo,
     CASE 
         WHEN d.tipe = 'persen' THEN d.nilai
         ELSE (d.nilai / f.harga) * 100
@@ -95,7 +93,7 @@ while ($row = $tq->fetch_assoc()) {
                     Hemat Rp<?= number_format($p['nilai'],0,',','.') ?>
                   <?php endif; ?>
                 </div>
-                <div class="promo-price">Rp<?= number_format($p['harga'],0,',','.') ?></div>
+                <div class="promo-price">Rp<?= number_format($p['harga_promo'],0,',','.') ?></div>
                 <div class="promo-keterangan"><?= htmlspecialchars($p['keterangan']) ?></div>
             </div>
             </a>

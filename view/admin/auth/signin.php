@@ -32,6 +32,9 @@ ob_start();
 <div class="container d-flex justify-content-center align-items-center" style="min-height: 100vh;">
     <div class="login-card p-4 shadow w-100" style="max-width: 400px;">
         <h3 class="mb-4 text-center login-title">Login Admin</h3>
+        <?php if (isset($_GET['error'])): ?>
+            <div class="alert alert-danger" role="alert">Username atau password salah.</div>
+        <?php endif; ?>
         <form action="/Arunika/controller/admin_login_process.php" method="post" autocomplete="off">
             <div class="mb-3">
                 <label for="username" class="form-label">Username</label>
