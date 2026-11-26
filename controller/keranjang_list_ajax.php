@@ -17,7 +17,7 @@ while ($row = $q->fetch_assoc()) {
 <?php else: ?>
   <?php foreach ($cart as $item): ?>
     <div class="cart-item d-flex align-items-center border-bottom py-3" data-id="<?= $item['keranjang_id'] ?>">
-      <input type="checkbox" class="form-check-input cart-check me-3">
+      <input type="checkbox" class="form-check-input cart-check me-3" name="keranjang_ids[]" value="<?= (int)$item['keranjang_id'] ?>" form="checkout-form">
       <a href="/Arunika/view/user/product/detail.php?id=<?= (int)$item['furniture_id'] ?>" class="cart-furniture-link d-flex align-items-center flex-grow-1" style="text-decoration:none;color:inherit;min-width:0;">
         <img src="/Arunika/assets/img/<?= htmlspecialchars($item['gambar_furniture'] ?? 'noimage.jpg') ?>" alt="<?= htmlspecialchars($item['nama_furniture']) ?>" style="width:96px; height:96px; object-fit:cover; border-radius:10px; margin-right:18px;">
         <div class="flex-grow-1">
@@ -37,9 +37,9 @@ while ($row = $q->fetch_assoc()) {
         <div class="cart-action-row qty-row">
           <form class="qty-controls d-none d-flex align-items-center gap-2">
             <input type="hidden" name="keranjang_id" value="<?= $item['keranjang_id'] ?>">
-            <button type="button" data-action="minus" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
+            <button type="button" name="action" value="minus" data-action="minus" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
             <input type="text" name="jumlah" class="form-control form-control-sm text-center item-qty" value="<?= $item['jumlah'] ?>" style="width:48px;" readonly>
-            <button type="button" data-action="plus" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
+            <button type="button" name="action" value="plus" data-action="plus" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
           </form>
         </div>
         <button type="button" class="btn btn-delete" data-id="<?= $item['keranjang_id'] ?>" title="Hapus" aria-label="Hapus barang"><i class="fa fa-trash"></i></button>

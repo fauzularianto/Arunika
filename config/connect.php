@@ -16,7 +16,8 @@ if ($databaseTarget === 'local' || ($databaseTarget === '' && ($isLocalHost || $
     include_once __DIR__ . '/connect_hosting.php';
 }
 
-if (isset($conn) && $conn) {
+$skipDiscountSync = defined('ARUNIKA_SKIP_DISCOUNT_SYNC') && ARUNIKA_SKIP_DISCOUNT_SYNC;
+if (!$skipDiscountSync && isset($conn) && $conn) {
     $result = $conn->query("CALL sinkronkan_harga_diskon()");
     if (!$result) {
         die("Gagal sinkronisasi harga diskon: " . $conn->error);

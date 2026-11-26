@@ -15,13 +15,23 @@ $stmt->bind_result($nama, $alamat, $no_hp);
 $stmt->fetch();
 $stmt->close();
 
-// Ambil keranjang terpilih
-if (isset($_POST['keranjang_ids']) && $_POST['keranjang_ids']) {
-    $keranjang_ids = array_filter(explode(',', $_POST['keranjang_ids']));
-} elseif (isset($_GET['keranjang_ids']) && $_GET['keranjang_ids']) {
-    $keranjang_ids = array_filter(explode(',', $_GET['keranjang_ids']));
-} else {
-    $keranjang_ids = [];
+// Ambil keranjang terpilih dari checkbox, query string, atau pembelian langsung.
+$rawKeranjangIds = $_POST['keranjang_ids'] ?? $_GET['keranjang_ids'] ?? [];
+$submittedIds = is_array($rawKeranjangIds)
+    ? $rawKeranjangIds
+    : explode(',', (string)$rawKeranjangIds);
+$keranjang_ids = [];
+foreach ($submittedIds as $submittedId) {
+    $id = (int)$submittedId;
+    if ($id > 0 && !in_array($id, $keranjang_ids, true)) {
+        $keranjang_ids[] = $id;
+    }
+}
+if (!empty($_GET['direct']) && isset($_SESSION['direct_checkout_keranjang_ids'])) {
+    if (empty($keranjang_ids)) {
+        $keranjang_ids = $_SESSION['direct_checkout_keranjang_ids'];
+    }
+    unset($_SESSION['direct_checkout_keranjang_ids']);
 }
 if (empty($keranjang_ids)) {
     echo '<div class="container py-5 text-center"><h3>Tidak ada barang yang dipilih untuk checkout.</h3><a href="index.php" class="btn btn-primary mt-3">Kembali ke Keranjang</a></div>';

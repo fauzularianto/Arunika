@@ -11,10 +11,10 @@ $userDashboardSection = 'transactions';
 $order_id = (int)($_GET['order_id'] ?? 0);
 
 // Ambil pesanan berdasarkan primary key order_id.
-$stmt = $conn->prepare("SELECT order_id, nomor_order, tanggal_order, status_order, status_pembayaran, total_harga FROM orders WHERE order_id = ? AND user_id = ?");
+$stmt = $conn->prepare("SELECT order_id, nomor_order, tanggal_order, status_order, status_pembayaran, metode_pembayaran, total_harga FROM orders WHERE order_id = ? AND user_id = ?");
 $stmt->bind_param('ii', $order_id, $user_id);
 $stmt->execute();
-$stmt->bind_result($order_id, $nomor_order, $tanggal_order, $status_order, $status_pembayaran, $total_harga);
+$stmt->bind_result($order_id, $nomor_order, $tanggal_order, $status_order, $status_pembayaran, $metode_pembayaran, $total_harga);
 if (!$stmt->fetch()) {
     $stmt->close();
     echo '<div class="container py-5 text-center"><div class="alert alert-danger">Pesanan tidak ditemukan.</div></div>';
@@ -71,6 +71,19 @@ $paymentStatusLabels = [
 ];
 $paymentStatusKey = strtolower(trim($status_pembayaran));
 $paymentStatusLabel = $paymentStatusLabels[$paymentStatusKey] ?? ucfirst($paymentStatusKey);
+$paymentMethodKey = strtolower(trim((string)$metode_pembayaran));
+$paymentMethodLabels = [
+    'bank_transfer' => 'Transfer Bank',
+    'credit_card' => 'Kartu Kredit',
+    'gopay' => 'GoPay',
+    'qris' => 'QRIS',
+    'shopeepay' => 'ShopeePay',
+    'shopee_pay' => 'ShopeePay',
+    'cstore' => 'Gerai Retail',
+    'echannel' => 'Mandiri Bill',
+    'permata_va' => 'Virtual Account Permata',
+];
+$paymentMethodLabel = $paymentMethodLabels[$paymentMethodKey] ?? ($paymentMethodKey !== '' ? ucfirst(str_replace('_', ' ', $paymentMethodKey)) : 'Belum tersedia');
 $progressLabels = ['Pesanan Diterima', 'Sedang Diproses', 'Sedang Dikirim', 'Selesai'];
 $progressIndexes = [
     'pending' => 0,
@@ -125,6 +138,9 @@ $orderStatusClass = $orderStatusClasses[$orderStatusKey] ?? 'secondary';
           <span class="badge bg-<?= in_array($paymentStatusKey, ['settlement', 'capture'], true) ? 'success' : ($paymentStatusKey === 'pending' ? 'warning text-dark' : 'secondary') ?>">
             <?= htmlspecialchars($paymentStatusLabel, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
           </span>
+          <div class="small text-muted mt-2">
+            Metode pembayaran: <?= htmlspecialchars($paymentMethodLabel, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+          </div>
         </div>
       </div>
       <?php if ($orderStatusKey === 'cancelled'): ?>

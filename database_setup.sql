@@ -105,7 +105,7 @@ CREATE TABLE wishlist (
 CREATE TABLE orders (
     order_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
-    nomor_order VARCHAR(20) UNIQUE NOT NULL,
+    nomor_order VARCHAR(50) UNIQUE NOT NULL,
     total_harga DECIMAL(10,2) NOT NULL,
     status_order ENUM('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled') DEFAULT 'pending',
     status_pembayaran VARCHAR(30) NOT NULL DEFAULT 'pending',
@@ -239,7 +239,7 @@ CREATE TRIGGER generate_nomor_order
 BEFORE INSERT ON orders
 FOR EACH ROW
 BEGIN
-    SET NEW.nomor_order = CONCAT('ORD-', DATE_FORMAT(NOW(), '%Y%m%d'), '-', LPAD((SELECT COUNT(*) + 1 FROM orders WHERE DATE(tanggal_order) = CURDATE()), 4, '0'));
+    SET NEW.nomor_order = CONCAT('ORD-', DATE_FORMAT(NOW(), '%Y%m%d'), '-', REPLACE(UUID(), '-', ''));
 END//
 DELIMITER ;
 

@@ -53,7 +53,7 @@ ob_start();
           <?php else: ?>
             <?php foreach ($cart as $item): ?>
               <div class="cart-item d-flex align-items-center border-bottom py-3" data-id="<?= $item['keranjang_id'] ?>">
-                <input type="checkbox" class="form-check-input cart-check me-3">
+                <input type="checkbox" class="form-check-input cart-check me-3" name="keranjang_ids[]" value="<?= (int)$item['keranjang_id'] ?>" form="checkout-form">
                 <a href="/Arunika/view/user/product/detail.php?id=<?= (int)$item['furniture_id'] ?>" class="cart-furniture-link d-flex align-items-center flex-grow-1" style="text-decoration:none;color:inherit;min-width:0;">
                   <img src="/Arunika/assets/img/<?= htmlspecialchars($item['gambar_furniture'] ?? 'noimage.jpg') ?>" alt="<?= htmlspecialchars($item['nama_furniture']) ?>" style="width:96px; height:96px; object-fit:cover; border-radius:10px; margin-right:18px;">
                   <div class="flex-grow-1">
@@ -73,9 +73,9 @@ ob_start();
                   <div class="cart-action-row qty-row">
                     <form method="post" action="/Arunika/controller/keranjang_update.php" class="qty-controls d-none d-flex align-items-center gap-2">
                       <input type="hidden" name="keranjang_id" value="<?= $item['keranjang_id'] ?>">
-                      <button type="button" data-action="minus" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
+                      <button type="button" name="action" value="minus" data-action="minus" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
                       <input type="text" name="jumlah" class="form-control form-control-sm text-center item-qty" value="<?= $item['jumlah'] ?>" style="width:48px;" readonly>
-                      <button type="button" data-action="plus" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
+                      <button type="button" name="action" value="plus" data-action="plus" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
                     </form>
                   </div>
                   <button type="button" class="btn btn-delete" data-id="<?= $item['keranjang_id'] ?>" title="Hapus" aria-label="Hapus barang">
@@ -119,7 +119,6 @@ ob_start();
         </div>
         <div id="cart-info-promo" class="alert alert-info py-2 small mb-3">Pilih barang dulu sebelum pakai promo</div>
         <form id="checkout-form" method="post" action="/Arunika/view/user/cart/checkout.php">
-          <input type="hidden" name="keranjang_ids" id="keranjang-ids">
           <button type="submit" class="btn btn-success w-100" id="checkout-btn" disabled>Beli</button>
         </form>
       </div>
@@ -244,7 +243,6 @@ function attachChecklistEvents() {
       selectAll.checked = (all === checked);
       updateQuantityControls();
       updateTotal();
-      updateCheckoutIds();
     });
   });
   updateJenisBarangLabel();
@@ -254,7 +252,6 @@ function attachChecklistEvents() {
 updateTotal();
 attachChecklistEvents();
 updateQuantityControls();
-updateCheckoutIds();
 
 // --- AJAX KERANJANG ---
 function showToast(msg, type='success') {
@@ -271,22 +268,29 @@ cartList.addEventListener('click', async function(e) {
   if (e.target.closest('.qty-minus') || e.target.closest('.qty-plus')) {
     const btn = e.target.closest('button');
     const form = btn.closest('form');
-    const keranjang_id = form.querySelector('[name=keranjang_id]').value;
-    const action = btn.dataset.action;
+    const action = btn.value || btn.dataset.action;
     btn.disabled = true;
-    let res = await fetch('/Arunika/controller/keranjang_update_ajax.php', {
-      method: 'POST',
-      headers: {'Content-Type':'application/x-www-form-urlencoded'},
-      body: `keranjang_id=${keranjang_id}&action=${action}`
-    });
-    let data = await res.json();
-    btn.disabled = false;
-    if(data.success){
+    try {
+      const requestData = new URLSearchParams(new FormData(form));
+      requestData.set('action', action);
+      const res = await fetch('/Arunika/controller/keranjang_update_ajax.php', {
+        method: 'POST',
+        body: requestData
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Jumlah barang gagal diperbarui.');
+      }
       let qtyInput = form.querySelector('.item-qty');
       qtyInput.value = data.jumlah;
       updateTotal();
       attachChecklistEvents();
       updateQuantityControls();
+      if (data.message) showToast(data.message, 'info');
+    } catch (error) {
+      showToast(error.message || 'Gagal menghubungi server untuk memperbarui jumlah.', 'danger');
+    } finally {
+      btn.disabled = false;
     }
   }
   // Hapus item
@@ -358,34 +362,14 @@ rekomBtns.forEach(btn => {
       updateTotal();
       attachChecklistEvents();
       updateQuantityControls();
-      updateCheckoutIds();
     }
   });
 });
 
-function getCheckedKeranjangIds() {
-  let ids = [];
-  document.querySelectorAll('.cart-check:checked').forEach(cb => {
-    const item = cb.closest('.cart-item');
-    if(item) ids.push(item.getAttribute('data-id'));
-  });
-  return ids;
-}
-// Update hidden input setiap kali checklist berubah
-function updateCheckoutIds() {
-  const ids = getCheckedKeranjangIds();
-  document.getElementById('keranjang-ids').value = ids.join(',');
-}
-document.querySelectorAll('.cart-check').forEach(cb => {
-  cb.addEventListener('change', updateCheckoutIds);
-});
-selectAll && selectAll.addEventListener('change', updateCheckoutIds);
-// Juga update saat halaman load
-updateCheckoutIds();
 // Validasi sebelum submit
 const checkoutForm = document.getElementById('checkout-form');
 checkoutForm && checkoutForm.addEventListener('submit', function(e){
-  if(!document.getElementById('keranjang-ids').value) {
+  if(document.querySelectorAll('.cart-check:checked').length === 0) {
     e.preventDefault();
     alert('Pilih minimal 1 barang untuk checkout!');
   }

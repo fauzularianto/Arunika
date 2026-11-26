@@ -52,6 +52,11 @@ if ($stmt->fetch()) {
     $keranjang_id = $conn->insert_id;
     $stmt4->close();
 }
+if ((int)$keranjang_id < 1) {
+    http_response_code(500);
+    exit('Gagal menyiapkan barang untuk checkout.');
+}
+$_SESSION['direct_checkout_keranjang_ids'] = [(int)$keranjang_id];
 // Redirect ke checkout.php hanya dengan produk ini
 header('Location: /Arunika/view/user/cart/checkout.php?direct=1&keranjang_ids=' . $keranjang_id . '&catatan=' . urlencode($catatan));
 exit(); 
