@@ -5,6 +5,12 @@ define('ARUNIKA_SKIP_DISCOUNT_SYNC', true);
 include_once $_SERVER['DOCUMENT_ROOT'] . '/Arunika/config/connect.php';
 error_log('Midtrans notification database connection initialized.');
 
+if (!isset($conn) || !($conn instanceof mysqli)) {
+    error_log('Midtrans notification database connection is unavailable.');
+    http_response_code(500);
+    exit('Database connection unavailable');
+}
+
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 function recordMidtransNotificationLog($conn, $event, $outcome, $httpStatus, $message, $signatureValid, $matchedOrderId)
@@ -38,7 +44,7 @@ function recordMidtransNotificationLog($conn, $event, $outcome, $httpStatus, $me
         $stmt->execute();
         $stmt->close();
         return true;
-    } catch (mysqli_sql_exception $exception) {
+    } catch (Throwable $exception) {
         error_log('Midtrans notification could not be written to midtrans_log: ' . $exception->getMessage());
         return false;
     }
@@ -103,7 +109,7 @@ $status = is_scalar($status) ? (string)$status : '';
 
 // Validasi signature_key
 $expected_signature = hash('sha512', $order_id . $status_code . $gross_amount . $server_key);
-if ($signature_key !== $expected_signature) {
+if (!hash_equals($expected_signature, $signature_key)) {
     error_log('Midtrans webhook signature validation failed for order ' . (string)$order_id);
     finishMidtransNotification($conn, $event, 'error', 403, 'Invalid signature', 0);
 }
@@ -123,17 +129,37 @@ error_log(sprintf(
 if ($order_id && $status) {
     $database_order_id = null;
     try {
+
     $payment_status = null;
+
     if ($status === 'capture') {
-        $payment_status = $type === 'credit_card' && $fraud === 'challenge' ? 'challenge' : 'settlement';
-    } elseif (in_array($status, ['settlement', 'pending', 'deny', 'expire', 'cancel'], true)) {
+
+        $payment_status = (
+            $type === 'credit_card' && $fraud === 'challenge'
+        ) ? 'challenge' : 'settlement';
+
+    } elseif (in_array($status, [
+        'settlement',
+        'pending',
+        'deny',
+        'expire',
+        'cancel'
+    ], true)) {
+
         $payment_status = $status;
     }
 
     if ($payment_status === null) {
-        error_log('Midtrans webhook has unsupported transaction status ' . $status . ' for order ' . $order_id);
-        finishMidtransNotification($conn, $event, 'error', 422, 'Unsupported transaction status', $signature_valid);
+        finishMidtransNotification(
+            $conn,
+            $event,
+            'error',
+            422,
+            'Unsupported transaction status',
+            $signature_valid
+        );
     }
+
 
     if ($payment_status !== null) {
         $stmt = $conn->prepare("SELECT order_id FROM orders WHERE nomor_order = ? LIMIT 1");
@@ -187,11 +213,34 @@ if ($order_id && $status) {
         } else {
             $database_order_id = (int)$database_order_id;
             if (is_string($type) && $type !== '') {
-                $stmt = $conn->prepare("UPDATE orders SET status_pembayaran = ?, metode_pembayaran = ? WHERE order_id = ?");
-                $stmt->bind_param('ssi', $payment_status, $type, $database_order_id);
+                $stmt = $conn->prepare(
+                    "UPDATE orders
+                     SET status_pembayaran = CASE
+                            WHEN status_pembayaran = 'settlement' AND ? <> 'settlement'
+                            THEN status_pembayaran
+                            ELSE ?
+                         END,
+                         metode_pembayaran = ?
+                     WHERE order_id = ?"
+                );
+                $stmt->bind_param(
+                    'sssi',
+                    $payment_status,
+                    $payment_status,
+                    $type,
+                    $database_order_id
+                );
             } else {
-                $stmt = $conn->prepare("UPDATE orders SET status_pembayaran = ? WHERE order_id = ?");
-                $stmt->bind_param('si', $payment_status, $database_order_id);
+                $stmt = $conn->prepare(
+                    "UPDATE orders
+                     SET status_pembayaran = CASE
+                            WHEN status_pembayaran = 'settlement' AND ? <> 'settlement'
+                            THEN status_pembayaran
+                            ELSE ?
+                         END
+                     WHERE order_id = ?"
+                );
+                $stmt->bind_param('ssi', $payment_status, $payment_status, $database_order_id);
             }
             $stmt->execute();
             $updatedRows = $stmt->affected_rows;
@@ -219,7 +268,7 @@ if ($order_id && $status) {
             );
         }
     }
-    } catch (mysqli_sql_exception $exception) {
+    } catch (Throwable $exception) {
         error_log('Midtrans notification database operation failed: ' . $exception->getMessage());
         finishMidtransNotification(
             $conn,
