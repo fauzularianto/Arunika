@@ -220,11 +220,16 @@ if ($order_id && $status) {
                             THEN status_pembayaran
                             ELSE ?
                          END,
+                         payment_simulated = CASE
+                            WHEN ? = 'settlement' THEN 0
+                            ELSE payment_simulated
+                         END,
                          metode_pembayaran = ?
                      WHERE order_id = ?"
                 );
                 $stmt->bind_param(
-                    'sssi',
+                    'ssssi',
+                    $payment_status,
                     $payment_status,
                     $payment_status,
                     $type,
@@ -237,10 +242,14 @@ if ($order_id && $status) {
                             WHEN status_pembayaran = 'settlement' AND ? <> 'settlement'
                             THEN status_pembayaran
                             ELSE ?
+                         END,
+                         payment_simulated = CASE
+                            WHEN ? = 'settlement' THEN 0
+                            ELSE payment_simulated
                          END
                      WHERE order_id = ?"
                 );
-                $stmt->bind_param('ssi', $payment_status, $payment_status, $database_order_id);
+                $stmt->bind_param('sssi', $payment_status, $payment_status, $payment_status, $database_order_id);
             }
             $stmt->execute();
             $updatedRows = $stmt->affected_rows;

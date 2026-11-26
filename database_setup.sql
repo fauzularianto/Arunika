@@ -109,6 +109,7 @@ CREATE TABLE orders (
     total_harga DECIMAL(10,2) NOT NULL,
     status_order ENUM('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled') DEFAULT 'pending',
     status_pembayaran VARCHAR(30) NOT NULL DEFAULT 'pending',
+    payment_simulated TINYINT(1) NOT NULL DEFAULT 0,
     metode_pembayaran VARCHAR(50) NULL DEFAULT NULL,
     alamat_pengiriman TEXT NOT NULL,
     nama_penerima VARCHAR(100) NOT NULL,

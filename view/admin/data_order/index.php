@@ -97,6 +97,7 @@ $sql = "SELECT
             o.tanggal_order,
             o.status_order,
             o.status_pembayaran,
+            o.payment_simulated,
             o.total_harga,
             o.metode_pembayaran,
             (SELECT COUNT(*) FROM detail_order d WHERE d.order_id = o.order_id) AS jumlah_item,
@@ -276,7 +277,12 @@ $paymentMethodLabels = [
                         </td>
                         <td class="text-nowrap"><?= highlightOrderSearch($row['tanggal_order'], $search) ?></td>
                         <td><span class="badge bg-<?= $statusClass ?>"><?= highlightOrderSearch($statusLabel, $search) ?></span></td>
-                        <td><span class="badge bg-<?= $paymentStatusClass ?>"><?= highlightOrderSearch($paymentStatusLabel, $search) ?></span></td>
+                        <td>
+                            <span class="badge bg-<?= $paymentStatusClass ?>"><?= highlightOrderSearch($paymentStatusLabel, $search) ?></span>
+                            <?php if (!empty($row['payment_simulated'])): ?>
+                                <span class="badge bg-warning text-dark">SIMULASI</span>
+                            <?php endif; ?>
+                        </td>
                         <td class="text-nowrap">
                             <a href="detail_order.php?id=<?= (int)$row['order_id'] ?>" class="btn btn-sm btn-info">Detail</a>
                             <?php if ($isSuperAdmin): ?>
@@ -304,6 +310,13 @@ $paymentMethodLabels = [
                                     <input type="hidden" name="order_id" value="<?= (int)$row['order_id'] ?>">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                     <button type="submit" class="btn btn-sm btn-success">Diterima</button>
+                                </form>
+                            <?php endif; ?>
+                            <?php if ($paymentStatusKey === 'pending' && $statusKey !== 'cancelled'): ?>
+                                <form action="/Arunika/controller/order_simulate_payment_process.php" method="post" class="d-inline" onsubmit="return confirm('Tandai pembayaran sebagai berhasil untuk simulasi saja? Ini bukan pembayaran Midtrans dan tidak mengonfirmasi dana diterima.')">
+                                    <input type="hidden" name="order_id" value="<?= (int)$row['order_id'] ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                    <button type="submit" class="btn btn-sm btn-warning">Simulasikan Pembayaran</button>
                                 </form>
                             <?php endif; ?>
                         </td>
